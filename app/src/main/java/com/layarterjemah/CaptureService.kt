@@ -456,6 +456,25 @@ class CaptureService : Service() {
         return Color.rgb(med(rs), med(gs), med(bs))
     }
 
+private fun naturalizeId(raw: String): String {
+    var out = raw.replace(Regex("[ \t]+"), " ")
+        .replace(Regex(" ?([.,!?;:])"), "$1")
+        .trim()
+    val rules = listOf(
+        Regex("\bAku\b", RegexOption.IGNORE_CASE) to "Aku",
+        Regex("\bKamu\b", RegexOption.IGNORE_CASE) to "Kamu",
+        Regex("\bTidak apa-apa\b", RegexOption.IGNORE_CASE) to "Enggak apa-apa",
+        Regex("\bTerima kasih banyak\b", RegexOption.IGNORE_CASE) to "Makasih banyak",
+        Regex("\bApakah kamu\b", RegexOption.IGNORE_CASE) to "Kamu",
+        Regex("\bSaya tidak tahu\b", RegexOption.IGNORE_CASE) to "Aku enggak tahu",
+        Regex("\bSangat bagus\b", RegexOption.IGNORE_CASE) to "Bagus banget"
+    )
+    for ((pattern, replacement) in rules) {
+        out = pattern.replace(out, replacement)
+    }
+    return out
+}
+
     private suspend fun translateText(text: String, fallback: String): String? {
         var tag = langId.identifyLanguage(text).await()
         if (tag == "und") tag = fallback
@@ -470,7 +489,7 @@ class CaptureService : Service() {
             )
         }
         tr.downloadModelIfNeeded(DownloadConditions.Builder().build()).await()
-        return tr.translate(text).await()
+        return naturalizeId(tr.translate(text).await())
     }
 
     private fun showResult(items: List<Item>) {
