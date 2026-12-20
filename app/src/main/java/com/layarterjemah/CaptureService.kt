@@ -472,23 +472,6 @@ class CaptureService : Service() {
         }
         return Color.rgb(med(rs), med(gs), med(bs))
     }
-
-private fun naturalizeId(raw: String): String {
-    var out = raw.replace(Regex("[ \t]+"), " ")
-        .replace(Regex(" ?([.,!?;:])"), "$1")
-        .trim()
-    val rules = listOf(
-        Regex("\bAku\b", RegexOption.IGNORE_CASE) to "Aku",
-        Regex("\bKamu\b", RegexOption.IGNORE_CASE) to "Kamu",
-        Regex("\bTidak apa-apa\b", RegexOption.IGNORE_CASE) to "Enggak apa-apa",
-        Regex("\bTerima kasih banyak\b", RegexOption.IGNORE_CASE) to "Makasih banyak",
-        Regex("\bApakah kamu\b", RegexOption.IGNORE_CASE) to "Kamu",
-        Regex("\bSaya tidak tahu\b", RegexOption.IGNORE_CASE) to "Aku enggak tahu",
-        Regex("\bSangat bagus\b", RegexOption.IGNORE_CASE) to "Bagus banget"
-    )
-    for ((pattern, replacement) in rules) {
-        out = pattern.replace(out, replacement)
-    }
     return out
 }
 
@@ -537,33 +520,33 @@ private fun capitalizeSentenceStart(input: String): String {
 }
 
 private fun naturalizeId(raw: String, mode: TranslationMode = TranslationMode.PLAIN): String {
-    var out = raw.replace(Regex("[\r\n\t]+"), " ")
-        .replace(Regex("[ ]{2,}"), " ")
-        .replace(Regex(" ?([.,!?;:])"), "$1")
-        .replace(Regex("([(\[\x22']) "), "$1")
-        .replace(Regex(" ([)\]\x22'])"), "$1")
-        .replace(Regex("\s*([.!?])\s*"), "$1 ")
+    var out = raw.replace(Regex("""[\r\n\t]+"""), " ")
+        .replace(Regex("""[ ]{2,}"""), " ")
+        .replace(Regex(""" ?([.,!?;:])"""), "$1")
+        .replace(Regex("""([(\[\x22\x27]) """), "$1")
+        .replace(Regex(""" ([)\]\x22\x27])"""), "$1")
+        .replace(Regex("""\s*([.!?])\s*"""), "$1 ")
         .trim()
 
     val baseRules = listOf(
-        Regex("\bTidak apa-apa\b", RegexOption.IGNORE_CASE) to "Enggak apa-apa",
-        Regex("\bTerima kasih banyak\b", RegexOption.IGNORE_CASE) to "Makasih banyak",
-        Regex("\bApakah kamu\b", RegexOption.IGNORE_CASE) to "Kamu",
-        Regex("\bSaya tidak tahu\b", RegexOption.IGNORE_CASE) to "Aku enggak tahu",
-        Regex("\bSangat bagus\b", RegexOption.IGNORE_CASE) to "Bagus banget"
+        Regex("""\bTidak apa-apa\b""", RegexOption.IGNORE_CASE) to "Enggak apa-apa",
+        Regex("""\bTerima kasih banyak\b""", RegexOption.IGNORE_CASE) to "Makasih banyak",
+        Regex("""\bApakah kamu\b""", RegexOption.IGNORE_CASE) to "Kamu",
+        Regex("""\bSaya tidak tahu\b""", RegexOption.IGNORE_CASE) to "Aku enggak tahu",
+        Regex("""\bSangat bagus\b""", RegexOption.IGNORE_CASE) to "Bagus banget"
     )
 
     val modeRules = when (mode) {
         TranslationMode.PLAIN -> emptyList()
         TranslationMode.CHAT -> listOf(
-            Regex("\bsaya\b", RegexOption.IGNORE_CASE) to "aku",
-            Regex("\bkamu\b", RegexOption.IGNORE_CASE) to "kamu",
-            Regex("\btidak\b", RegexOption.IGNORE_CASE) to "enggak",
-            Regex("\bsangat\b", RegexOption.IGNORE_CASE) to "banget"
+            Regex("""\bsaya\b""", RegexOption.IGNORE_CASE) to "aku",
+            Regex("""\bkamu\b""", RegexOption.IGNORE_CASE) to "kamu",
+            Regex("""\btidak\b""", RegexOption.IGNORE_CASE) to "enggak",
+            Regex("""\bsangat\b""", RegexOption.IGNORE_CASE) to "banget"
         )
         TranslationMode.NOVEL -> listOf(
-            Regex("\bengggak\b", RegexOption.IGNORE_CASE) to "tidak",
-            Regex("\bbanget\b", RegexOption.IGNORE_CASE) to "sekali"
+            Regex("""\bengggak\b""", RegexOption.IGNORE_CASE) to "tidak",
+            Regex("""\bbanget\b""", RegexOption.IGNORE_CASE) to "sekali"
         )
         TranslationMode.COMIC,
         TranslationMode.MANGA_JP,
@@ -571,9 +554,9 @@ private fun naturalizeId(raw: String, mode: TranslationMode = TranslationMode.PL
         TranslationMode.MANHWA_KR,
         TranslationMode.MANHWA_EN,
         TranslationMode.MANHUA -> listOf(
-            Regex("\bsaya\b", RegexOption.IGNORE_CASE) to "aku",
-            Regex("\btidak\b", RegexOption.IGNORE_CASE) to "enggak",
-            Regex("\bsangat\b", RegexOption.IGNORE_CASE) to "banget"
+            Regex("""\bsaya\b""", RegexOption.IGNORE_CASE) to "aku",
+            Regex("""\btidak\b""", RegexOption.IGNORE_CASE) to "enggak",
+            Regex("""\bsangat\b""", RegexOption.IGNORE_CASE) to "banget"
         )
     }
 
@@ -581,7 +564,7 @@ private fun naturalizeId(raw: String, mode: TranslationMode = TranslationMode.PL
         out = pattern.replace(out, replacement)
     }
 
-    out = out.replace(Regex("[ ]{2,}"), " ").trim()
+    out = out.replace(Regex("""[ ]{2,}"""), " ").trim()
     return capitalizeSentenceStart(out)
 }
 
