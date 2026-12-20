@@ -49,6 +49,23 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlin.math.abs
 
+enum class TranslationMode(val key: String, val label: String) {
+    PLAIN("plain", "Teks Biasa"),
+    CHAT("chat", "Chat"),
+    NOVEL("novel", "Novel"),
+    COMIC("comic", "Komik"),
+    MANGA_JP("manga_jp", "Manga (Jepang)"),
+    MANGA_EN("manga_en", "Manga (English)"),
+    MANHWA_KR("manhwa_kr", "Manhwa (Korea)"),
+    MANHWA_EN("manhwa_en", "Manhwa (English)"),
+    MANHUA("manhua", "Manhua");
+
+    companion object {
+        fun fromKey(key: String?): TranslationMode =
+            entries.firstOrNull { it.key == key } ?: PLAIN
+    }
+}
+
 class CaptureService : Service() {
 
     private lateinit var wm: WindowManager
@@ -475,6 +492,99 @@ private fun naturalizeId(raw: String): String {
     return out
 }
 
+    private fun getCurrentMode(): TranslationMode {
+    val prefs = getSharedPreferences("layar_terjemah_prefs", MODE_PRIVATE)
+    return TranslationMode.fromKey(prefs.getString("translation_mode", TranslationMode.PLAIN.key))
+}
+
+private fun setCurrentMode(mode: TranslationMode) {
+    val prefs = getSharedPreferences("layar_terjemah_prefs", MODE_PRIVATE)
+    prefs.edit().putString("translation_mode", mode.key).apply()
+}
+
+private fun joinBrokenLines(text: String, mode: TranslationMode): String {
+    val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+    if (lines.isEmpty()) return ""
+    if (mode == TranslationMode.CHAT) {
+        return lines.joinToString(" / ")
+    }
+    val sb = StringBuilder()
+    for ((i, line) in lines.withIndex()) {
+        if (i == 0) {
+            sb.append(line)
+            continue
+        }
+        val prev = sb.toString()
+        val endsSentence = prev.endsWith(".") || prev.endsWith("!") || prev.endsWith("?") || prev.endsWith(":")
+        val endsHyphen = prev.endsWith("-")
+        if (endsHyphen) {
+            sb.setLength(sb.length - 1)
+            sb.append(line)
+        } else if (endsSentence && mode == TranslationMode.NOVEL) {
+            sb.append(" ").append(line)
+        } else {
+            sb.append(" ").append(line)
+        }
+    }
+    return sb.toString()
+}
+
+private fun capitalizeSentenceStart(input: String): String {
+    if (input.isEmpty()) return input
+    return input.replace(Regex("(^|[.!?]+\s+)([a-z])")) { m ->
+        m.groupValues[1] + m.groupValues[2].uppercase()
+    }
+}
+
+private fun naturalizeId(raw: String, mode: TranslationMode = TranslationMode.PLAIN): String {
+    var out = raw.replace(Regex("[\r\n\t]+"), " ")
+        .replace(Regex("[ ]{2,}"), " ")
+        .replace(Regex(" ?([.,!?;:])"), "$1")
+        .replace(Regex("([(\[\x22']) "), "$1")
+        .replace(Regex(" ([)\]\x22'])"), "$1")
+        .replace(Regex("\s*([.!?])\s*"), "$1 ")
+        .trim()
+
+    val baseRules = listOf(
+        Regex("\bTidak apa-apa\b", RegexOption.IGNORE_CASE) to "Enggak apa-apa",
+        Regex("\bTerima kasih banyak\b", RegexOption.IGNORE_CASE) to "Makasih banyak",
+        Regex("\bApakah kamu\b", RegexOption.IGNORE_CASE) to "Kamu",
+        Regex("\bSaya tidak tahu\b", RegexOption.IGNORE_CASE) to "Aku enggak tahu",
+        Regex("\bSangat bagus\b", RegexOption.IGNORE_CASE) to "Bagus banget"
+    )
+
+    val modeRules = when (mode) {
+        TranslationMode.PLAIN -> emptyList()
+        TranslationMode.CHAT -> listOf(
+            Regex("\bsaya\b", RegexOption.IGNORE_CASE) to "aku",
+            Regex("\bkamu\b", RegexOption.IGNORE_CASE) to "kamu",
+            Regex("\btidak\b", RegexOption.IGNORE_CASE) to "enggak",
+            Regex("\bsangat\b", RegexOption.IGNORE_CASE) to "banget"
+        )
+        TranslationMode.NOVEL -> listOf(
+            Regex("\bengggak\b", RegexOption.IGNORE_CASE) to "tidak",
+            Regex("\bbanget\b", RegexOption.IGNORE_CASE) to "sekali"
+        )
+        TranslationMode.COMIC,
+        TranslationMode.MANGA_JP,
+        TranslationMode.MANGA_EN,
+        TranslationMode.MANHWA_KR,
+        TranslationMode.MANHWA_EN,
+        TranslationMode.MANHUA -> listOf(
+            Regex("\bsaya\b", RegexOption.IGNORE_CASE) to "aku",
+            Regex("\btidak\b", RegexOption.IGNORE_CASE) to "enggak",
+            Regex("\bsangat\b", RegexOption.IGNORE_CASE) to "banget"
+        )
+    }
+
+    for ((pattern, replacement) in baseRules + modeRules) {
+        out = pattern.replace(out, replacement)
+    }
+
+    out = out.replace(Regex("[ ]{2,}"), " ").trim()
+    return capitalizeSentenceStart(out)
+}
+
     private suspend fun translateText(text: String, fallback: String): String? {
         var tag = langId.identifyLanguage(text).await()
         if (tag == "und") tag = fallback
@@ -489,7 +599,10 @@ private fun naturalizeId(raw: String): String {
             )
         }
         tr.downloadModelIfNeeded(DownloadConditions.Builder().build()).await()
-        return naturalizeId(tr.translate(text).await())
+        val mode = getCurrentMode()
+        val preparedText = joinBrokenLines(text, mode)
+        val translated = tr.translate(preparedText).await()
+        return naturalizeId(translated, mode)
     }
 
     private fun showResult(items: List<Item>) {
